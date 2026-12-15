@@ -13,7 +13,7 @@ npm install
 cp .env.example .env            # затем заполните .env (см. ниже)
 npm run db:up                   # PostgreSQL в Docker (или укажите свою БД в DATABASE_URL)
 npm run db:setup                # миграции + справочники (тарифы, предметы, оформления)
-
+npm run dev                     # разработка;  npm run build && npm start — продакшен
 ```
 
 Панель: <http://localhost:3000>. Без `BOT_TOKEN` запускается только панель.
