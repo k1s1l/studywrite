@@ -19,7 +19,7 @@ services:
       sizeGB: 1
     envVars:
       - key: NODE_VERSION
-        value: 22
+        value: "22"
       - key: DATABASE_URL
         fromDatabase: { name: studywrite-db, property: connectionString }
       - key: UPLOAD_DIR
