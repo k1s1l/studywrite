@@ -1,0 +1,19 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: studywrite
+      POSTGRES_PASSWORD: studywrite
+      POSTGRES_DB: studywrite
+    ports:
+      - "5432:5432"
+    volumes:
+      - studywrite_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U studywrite"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+volumes:
+  studywrite_pgdata:
