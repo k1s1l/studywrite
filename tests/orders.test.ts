@@ -24,7 +24,7 @@ describe('создание заказа', () => {
   it('создаёт заказ, файл, историю; цена считается по тарифам; статус → «Ожидает проверки файла»', async () => {
     const { order, created } = await mk({ pages: 4, tables: 1, schemes: 1, graphs: 1 });
     expect(created).toBe(true);
-    expect(order.priceMinor).toBe(1500 + 2000 + 2500 + 3000);
+    expect(order.priceMinor).toBe(8000 + 2000 + 3000 + 3000); // пакет 4 стр. + по одной странице каждой доплаты
     const full = await h.c.orders.get(order.id);
     expect(full.status).toBe('AWAITING_FILE_REVIEW');
     expect(full.files).toHaveLength(1);
@@ -130,12 +130,14 @@ describe('отмена клиентом', () => {
 });
 
 describe('цена и тарифы', () => {
-  it('изменение тарифа влияет только на новые заказы', async () => {
-    const first = await mk({ pages: 2 });
-    await h.c.pricing.updateTariff('PLAIN', { priceMinor: 2000 });
-    const second = await mk({ pages: 2 });
-    expect(first.order.priceMinor).toBe(3000);
-    expect(second.order.priceMinor).toBe(4000);
+  it('изменение цен влияет только на новые заказы', async () => {
+    const first = await mk({ pages: 2, tables: 1 });
+    await h.c.pricing.setVolumeTiers([{ minPages: 1, priceMinor: 2500 }, { minPages: 5, priceMinor: 10000 }]);
+    await h.c.pricing.updateTariff('TABLES', { priceMinor: 2200 });
+    const second = await mk({ pages: 2, tables: 1 });
+    expect(first.order.priceMinor).toBe(4000 + 2000);
+    expect(second.order.priceMinor).toBe(5000 + 2200);
+    expect((await h.c.orders.get(first.order.id)).priceMinor).toBe(6000);
   });
 
   it('администратор может скорректировать цену; это попадает в историю; у завершённых — нельзя', async () => {
@@ -186,8 +188,8 @@ describe('администраторские уведомления', () => {
 
 describe('статистика', () => {
   it('считает заказы за периоды и выручку только по выполненным', async () => {
-    const a = await mk({ pages: 2 }); // 30 грн
-    const b = await mk({ pages: 1 }); // 15 грн
+    const a = await mk({ pages: 2 }); // 40 грн
+    const b = await mk({ pages: 1 }); // 20 грн
     const adm = { type: 'ADMIN' as const };
     for (const s of ['CONFIRMED', 'QUEUED', 'PROCESSING', 'AWAITING_RESULT_REVIEW', 'COMPLETED'] as const) await h.c.orders.transition(a.order.id, s, adm);
     await h.c.orders.transition(b.order.id, 'CANCELLED', adm);
@@ -195,9 +197,9 @@ describe('статистика', () => {
     expect(s.orders.today).toBe(2);
     expect(s.orders.week).toBe(2);
     expect(s.orders.month).toBe(2);
-    expect(s.revenueMinor).toBe(3000);
+    expect(s.revenueMinor).toBe(4000);
     expect(s.completedOrders).toBe(1);
     expect(s.byStatus).toMatchObject({ COMPLETED: 1, CANCELLED: 1 });
-    expect(s.daily.at(-1)!.revenueMinor).toBe(3000);
+    expect(s.daily.at(-1)!.revenueMinor).toBe(4000);
   });
 });

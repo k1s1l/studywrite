@@ -212,11 +212,27 @@ describe('тарифы и каталог', () => {
   it('изменение тарифов и немедленное влияние на расчёт', async () => {
     const headers = await login();
     const list = await request(app).get('/api/tariffs').set(headers);
-    expect(list.body.map((t: any) => [t.code, t.priceMinor])).toEqual([['PLAIN', 1500], ['TABLES', 2000], ['SCHEMES', 2500], ['GRAPHS', 3000]]);
-    await request(app).put('/api/tariffs/PLAIN').set(headers).send({ priceMinor: 1800 }).expect(200);
-    expect((await h.c.pricing.calculate({ pages: 1 })).totalMinor).toBe(1800);
-    expect((await request(app).put('/api/tariffs/PLAIN').set(headers).send({ priceMinor: -5 })).status).toBe(400);
-    expect((await request(app).put('/api/tariffs/BOGUS').set(headers).send({ priceMinor: 5 })).status).toBe(400);
+    expect(list.body.map((t: any) => [t.code, t.priceMinor])).toEqual([['TABLES', 2000], ['SCHEMES', 3000], ['GRAPHS', 3000]]);
+    await request(app).put('/api/tariffs/TABLES').set(headers).send({ priceMinor: 2500 }).expect(200);
+    expect((await h.c.pricing.calculate({ pages: 1, tablePages: 1 })).totalMinor).toBe(2000 + 2500);
+    expect((await request(app).put('/api/tariffs/TABLES').set(headers).send({ priceMinor: -5 })).status).toBe(400);
+    for (const bad of ['BOGUS', 'PLAIN']) expect((await request(app).put('/api/tariffs/' + bad).set(headers).send({ priceMinor: 5 })).status).toBe(400);
+  });
+
+  it('пакеты объёма: просмотр, замена, валидация', async () => {
+    const headers = await login();
+    const tiers = await request(app).get('/api/volume-tiers').set(headers);
+    expect(tiers.body.map((t: any) => [t.minPages, t.priceMinor])).toEqual([[1, 2000], [5, 9000], [10, 16000], [15, 22000], [20, 28000], [30, 40000]]);
+    const saved = await request(app).put('/api/volume-tiers').set(headers).send({ tiers: [{ minPages: 10, priceMinor: 15000 }, { minPages: 1, priceMinor: 1800 }] });
+    expect(saved.status).toBe(200);
+    expect(saved.body.map((t: any) => t.minPages)).toEqual([1, 10]);
+    expect((await h.c.pricing.calculate({ pages: 10 })).totalMinor).toBe(15000);
+    const noOne = await request(app).put('/api/volume-tiers').set(headers).send({ tiers: [{ minPages: 5, priceMinor: 9000 }] });
+    expect(noOne.status).toBe(400);
+    expect(noOne.body.error).toContain('1 страницу');
+    expect((await request(app).put('/api/volume-tiers').set(headers).send({ tiers: [{ minPages: 1, priceMinor: 2000 }, { minPages: 5, priceMinor: 1000 }] })).status).toBe(400);
+    expect((await request(app).put('/api/volume-tiers').set(headers).send({ tiers: [] })).status).toBe(400);
+    expect((await h.c.pricing.getVolumeTiers()).length).toBe(2); // неудачные попытки ничего не сломали
   });
 
   it('CRUD категорий и услуг; отключённые не видны клиентам; используемые нельзя удалить', async () => {
@@ -248,7 +264,7 @@ describe('пользователи, поддержка, статистика', (
     await makeOrder(100);
     const headers = await login();
     const res = await request(app).get('/api/users').set(headers);
-    expect(res.body.items[0]).toMatchObject({ ordersCount: 1, spentMinor: 3000, telegramId: '100' });
+    expect(res.body.items[0]).toMatchObject({ ordersCount: 1, spentMinor: 4000, telegramId: '100' });
     const uid = res.body.items[0].id;
     await request(app).post(`/api/users/${uid}/block`).set(headers).send({ isBlocked: true }).expect(200);
     expect((await h.c.users.getById(uid)).isBlocked).toBe(true);
@@ -276,7 +292,7 @@ describe('пользователи, поддержка, статистика', (
       await request(app).post(`/api/orders/${o.id}/status`).set(headers).send({ status: s }).expect(200);
     }
     const st = (await request(app).get('/api/stats').set(headers)).body;
-    expect(st.revenueMinor).toBe(3000);
+    expect(st.revenueMinor).toBe(4000);
     expect(st.orders).toMatchObject({ today: 1, week: 1, month: 1, total: 1 });
     expect(st.users.total).toBe(1);
   });

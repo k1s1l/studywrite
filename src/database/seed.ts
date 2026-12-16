@@ -2,11 +2,25 @@ import type { PrismaClient, TariffCode } from '@prisma/client';
 
 /** Идемпотентное наполнение справочников. Существующие цены и названия НЕ перезаписываются. */
 export async function seed(prisma: PrismaClient): Promise<void> {
+  // Пакеты объёма: цена за N страниц (в копейках). Создаются, только если их ещё нет.
+  if ((await prisma.volumeTier.count()) === 0) {
+    await prisma.volumeTier.createMany({
+      data: [
+        { minPages: 1, priceMinor: 2000 },
+        { minPages: 5, priceMinor: 9000 },
+        { minPages: 10, priceMinor: 16000 },
+        { minPages: 15, priceMinor: 22000 },
+        { minPages: 20, priceMinor: 28000 },
+        { minPages: 30, priceMinor: 40000 },
+      ],
+    });
+  }
+
+  // Доплаты за страницу с особыми элементами
   const tariffs: { code: TariffCode; name: string; description: string; priceMinor: number }[] = [
-    { code: 'PLAIN', name: 'Обычная страница', description: 'Текст без таблиц и схем', priceMinor: 1500 },
-    { code: 'TABLES', name: 'Страница с таблицами', description: 'Таблицы, сетки, расчётные таблицы', priceMinor: 2000 },
-    { code: 'SCHEMES', name: 'Страница со схемами', description: 'Геометрические чертежи и схемы', priceMinor: 2500 },
-    { code: 'GRAPHS', name: 'Страница со сложными графиками', description: 'Графики функций, диаграммы', priceMinor: 3000 },
+    { code: 'TABLES', name: 'Оформление таблиц', description: 'Доплата за страницу с таблицами', priceMinor: 2000 },
+    { code: 'SCHEMES', name: 'Геометрические рисунки', description: 'Доплата за страницу с чертежами и рисунками', priceMinor: 3000 },
+    { code: 'GRAPHS', name: 'Графики и схемы', description: 'Доплата за страницу с графиками и схемами', priceMinor: 3000 },
   ];
   for (const t of tariffs) {
     await prisma.tariff.upsert({ where: { code: t.code }, update: {}, create: t });

@@ -49,7 +49,9 @@ export const ACTIVE_STATUSES: OrderStatus[] = [
 ];
 
 export interface PriceLine {
-  code: 'PLAIN' | 'TABLES' | 'SCHEMES' | 'GRAPHS';
+  /** BASE — пакетная цена переписывания; TABLES/SCHEMES/GRAPHS — доплаты; PLAIN — старые заказы до перехода на пакеты */
+  code: 'BASE' | 'PLAIN' | 'TABLES' | 'SCHEMES' | 'GRAPHS';
+  kind?: 'base' | 'surcharge';
   label: string;
   pages: number;
   unitMinor: number;

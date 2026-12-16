@@ -1,4 +1,4 @@
-import type { Category, Service, Tariff } from '@prisma/client';
+import type { Category, Service } from '@prisma/client';
 import { Markup } from 'telegraf';
 
 export const mainMenu = () =>
@@ -35,8 +35,8 @@ export const servicesKb = (services: Service[]) =>
 export const extrasKb = (f: { tables: boolean; schemes: boolean; graphs: boolean }) =>
   Markup.inlineKeyboard([
     [Markup.button.callback(`${f.tables ? '✅' : '⬜'} Таблицы`, 'w:ex:t')],
-    [Markup.button.callback(`${f.schemes ? '✅' : '⬜'} Геометрические чертежи и схемы`, 'w:ex:s')],
-    [Markup.button.callback(`${f.graphs ? '✅' : '⬜'} Графики`, 'w:ex:g')],
+    [Markup.button.callback(`${f.schemes ? '✅' : '⬜'} Геометрические рисунки и чертежи`, 'w:ex:s')],
+    [Markup.button.callback(`${f.graphs ? '✅' : '⬜'} Графики и схемы`, 'w:ex:g')],
     [Markup.button.callback('Далее ▶️', 'w:ex:next')],
     cancelRow(),
   ]);
@@ -70,10 +70,6 @@ export const tabsRow = (tab: 'a' | 'h') => [
   Markup.button.callback(`${tab === 'a' ? '• ' : ''}Активные`, 'o:l:a:1'),
   Markup.button.callback(`${tab === 'h' ? '• ' : ''}История`, 'o:l:h:1'),
 ];
-
-export function pricesText(tariffs: Tariff[], fmt: (n: number) => string): string {
-  return tariffs.map((t) => `• ${t.name} — <b>${fmt(t.priceMinor)}</b>\n   <i>${t.description}</i>`).join('\n');
-}
 
 export function chunk<T>(arr: T[], size: number): T[][] {
   const out: T[][] = [];

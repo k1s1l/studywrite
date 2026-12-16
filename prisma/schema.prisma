@@ -19,7 +19,6 @@ enum OrderStatus {
 }
 
 enum TariffCode {
-  PLAIN
   TABLES
   SCHEMES
   GRAPHS
@@ -100,7 +99,15 @@ model Service {
   orders Order[]
 }
 
-/// Тариф за одну страницу. Цена хранится в копейках.
+/// Пакет объёма: цена за minPages страниц. Цена одной страницы снижается с ростом объёма.
+model VolumeTier {
+  id         Int      @id @default(autoincrement())
+  minPages   Int      @unique
+  priceMinor Int
+  updatedAt  DateTime @updatedAt
+}
+
+/// Доплата за страницу с особыми элементами (таблицы, рисунки, графики). Цена в копейках.
 model Tariff {
   code        TariffCode @id
   name        String

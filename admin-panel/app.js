@@ -250,8 +250,8 @@ async function renderOrder(id) {
   const reasonIn = h('input', { placeholder: 'Причина изменения', maxlength: 300 });
   const locked = ['COMPLETED', 'CANCELLED'].includes(o.status);
   const priceCard = h('div', { class: 'card' }, h('h2', null, 'Стоимость'),
-    h('table', null, h('tbody', null, bd.lines.map((l) => h('tr', null, h('td', null, l.label), h('td', { class: 'num' }, `${l.pages} × ${money(l.unitMinor)}`), h('td', { class: 'num' }, money(l.totalMinor)))),
-      h('tr', null, h('td', null, h('strong', null, 'Итого по тарифам')), h('td'), h('td', { class: 'num' }, h('strong', null, money(bd.totalMinor)))))),
+    h('table', null, h('tbody', null, bd.lines.map((l) => h('tr', null, h('td', null, l.label + (l.kind === 'surcharge' ? ' (доплата)' : '')), h('td', { class: 'num' }, l.kind === 'base' ? `${l.pages} стр.` : `${l.pages} × ${money(l.unitMinor)}`), h('td', { class: 'num' }, money(l.totalMinor)))),
+      h('tr', null, h('td', null, h('strong', null, 'Итого по прайсу')), h('td'), h('td', { class: 'num' }, h('strong', null, money(bd.totalMinor)))))),
     o.priceOverridden && h('div', { class: 'notice' }, 'Цена скорректирована вручную: ' + money(o.priceMinor)),
     !locked && h('div', { class: 'row' }, h('div', { class: 'grow' }, priceIn), h('div', { class: 'grow' }, reasonIn),
       h('button', { onclick: async () => { const v = Math.round(parseFloat(priceIn.value) * 100); if (!Number.isFinite(v) || v < 0) return toast('Некорректная сумма', true); if (await act(() => post(`/orders/${id}/price`, { priceMinor: v, reason: reasonIn.value || undefined }), 'Цена обновлена')) reload(); } }, 'Изменить')));
@@ -311,14 +311,42 @@ async function renderPlotter() {
 
 // ── тарифы ─────────────────────────────────────────────────
 async function renderTariffs() {
-  const tariffs = await get('/tariffs');
-  const cards = tariffs.map((t) => {
+  const [tiers, surcharges] = await Promise.all([get('/volume-tiers'), get('/tariffs')]);
+  const toMinor = (v) => Math.round(parseFloat(String(v).replace(',', '.')) * 100);
+
+  // пакеты объёма: редактируемая таблица, сохраняется целиком
+  const rowsEl = h('tbody');
+  const addRow = (t = { minPages: '', priceMinor: '' }) => {
+    const pages = h('input', { type: 'number', min: 1, step: 1, value: t.minPages, 'aria-label': 'Страниц в пакете' });
+    const price = h('input', { type: 'number', min: 0.01, step: '0.01', value: t.priceMinor === '' ? '' : (t.priceMinor / 100).toFixed(2), 'aria-label': 'Цена пакета, грн' });
+    const per = h('td', { class: 'num muted' });
+    const upd = () => { const p = Number(pages.value), m = toMinor(price.value); per.textContent = p > 0 && m > 0 ? money(Math.round(m / p)) : '—'; };
+    pages.addEventListener('input', upd); price.addEventListener('input', upd); upd();
+    const tr = h('tr', null, h('td', null, pages), h('td', null, price), per, h('td', { class: 'num' }, h('button', { class: 'sm danger', 'aria-label': 'Удалить пакет', onclick: () => tr.remove() }, '×')));
+    tr._get = () => ({ minPages: Number(pages.value), priceMinor: toMinor(price.value) });
+    rowsEl.append(tr);
+  };
+  tiers.forEach(addRow);
+  const saveTiers = async () => {
+    const list = [...rowsEl.children].map((tr) => tr._get());
+    if (list.some((t) => !Number.isInteger(t.minPages) || t.minPages < 1 || !Number.isFinite(t.priceMinor) || t.priceMinor <= 0)) return toast('Заполните объём и цену в каждой строке', true);
+    if (await act(() => put('/volume-tiers', { tiers: list }), 'Пакеты сохранены')) renderTariffs();
+  };
+  const tiersCard = h('div', { class: 'card' }, h('h2', null, 'Пакеты: переписывание'),
+    h('p', { class: 'muted small' }, 'Цена за объём. Промежуточный объём считается по ближайшему меньшему пакету + страницы по его цене за страницу, но не дороже следующего пакета. Пакет на 1 страницу обязателен; каждый следующий должен стоить дороже предыдущего.'),
+    h('div', { class: 'table-wrap' }, h('table', null, h('thead', null, h('tr', null, h('th', null, 'Страниц'), h('th', null, 'Цена, грн'), h('th', { class: 'num' }, 'За страницу'), h('th'))), rowsEl)),
+    h('div', { class: 'row' }, h('button', { onclick: () => addRow() }, '+ Пакет'), h('button', { class: 'primary', onclick: saveTiers }, 'Сохранить пакеты')));
+
+  const surchargeCards = surcharges.map((t) => {
     const inp = h('input', { type: 'number', min: 0, step: '0.01', value: (t.priceMinor / 100).toFixed(2), 'aria-label': t.name });
-    return h('div', { class: 'card' }, h('h2', null, t.name), h('p', { class: 'muted small' }, t.description), h('label', null, 'Цена за страницу, грн'), h('div', { class: 'row' }, h('div', { class: 'grow' }, inp),
-      h('button', { class: 'primary', onclick: async () => { const v = Math.round(parseFloat(inp.value) * 100); if (!Number.isFinite(v) || v < 0) return toast('Некорректная цена', true); if (await act(() => put('/tariffs/' + t.code, { priceMinor: v }), 'Тариф сохранён')) renderTariffs(); } }, 'Сохранить')),
-      h('div', { class: 'small muted' }, 'Обновлён: ' + dt(t.updatedAt)));
+    return h('div', { class: 'card' }, h('h2', null, t.name), h('p', { class: 'muted small' }, t.description), h('label', null, 'Доплата за страницу, грн'), h('div', { class: 'row' }, h('div', { class: 'grow' }, inp),
+      h('button', { class: 'primary', onclick: async () => { const v = toMinor(inp.value); if (!Number.isFinite(v) || v < 0) return toast('Некорректная цена', true); if (await act(() => put('/tariffs/' + t.code, { priceMinor: v }), 'Доплата сохранена')) renderTariffs(); } }, 'Сохранить')),
+      h('div', { class: 'small muted' }, 'Обновлено: ' + dt(t.updatedAt)));
   });
-  shell('#/tariffs', [head('Тарифы', 'Цена за одну страницу'), h('div', { class: 'notice' }, 'Новые цены применяются к новым заказам сразу. Уже созданные заказы сохраняют прежнюю стоимость. Страница оплачивается один раз — по самому дорогому тарифу из подходящих.'), h('div', { class: 'grid cols-2' }, cards)]);
+
+  shell('#/tariffs', [head('Тарифы', 'Пакеты объёма и доплаты'),
+    h('div', { class: 'notice' }, 'Новые цены применяются к новым заказам сразу. Уже созданные заказы сохраняют прежнюю стоимость. Если на странице несколько элементов, берётся одна доплата — самая большая.'),
+    h('div', { class: 'grid cols-main' }, tiersCard, h('div', { class: 'grid' }, surchargeCards))]);
 }
 
 // ── каталог ────────────────────────────────────────────────

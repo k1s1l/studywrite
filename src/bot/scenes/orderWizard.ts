@@ -17,7 +17,7 @@ import { answer, show } from '../ui';
 
 export const SCENE = 'order';
 type Extra = 'tables' | 'schemes' | 'graphs';
-const EXTRA_LABEL: Record<Extra, string> = { tables: 'таблицы', schemes: 'геометрические чертежи / схемы', graphs: 'графики' };
+const EXTRA_LABEL: Record<Extra, string> = { tables: 'таблицы', schemes: 'геометрические рисунки / чертежи', graphs: 'графики и схемы' };
 
 /** Черновик заказа, хранится в БД (UserSession.data) и переживает перезапуск бота. */
 interface Draft {
@@ -97,10 +97,13 @@ export function registerOrderWizard(bot: Telegraf, c: Container): void {
 
   const askExtras = async (ctx: Ctx, draft: Draft) => {
     await save(ctx, draft, 'extras');
+    const s = await c.pricing.getTariffs();
+    const price = (code: string) => formatMoney(s.find((t) => t.code === code)?.priceMinor ?? 0);
     await show(
       ctx,
       `${stepProgress(5)}<b>Дополнительные параметры</b>\nОтметьте, что есть в ваших материалах:\n\n` +
-        '<i>Страница с несколькими элементами оплачивается один раз — по самому дорогому тарифу.</i>',
+        `📊 Таблицы — +${price('TABLES')} за страницу\n📐 Рисунки и чертежи — +${price('SCHEMES')} за страницу\n📈 Графики и схемы — +${price('GRAPHS')} за страницу\n\n` +
+        '<i>Если на странице несколько элементов, берётся одна доплата — самая большая.</i>',
       extrasKb(draft.flags),
     );
   };

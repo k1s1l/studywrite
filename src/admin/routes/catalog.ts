@@ -25,7 +25,13 @@ const tariffBody = z.object({
   name: z.string().trim().min(1).max(80).optional(),
   description: z.string().trim().min(1).max(200).optional(),
 });
-const tariffCode = z.enum(['PLAIN', 'TABLES', 'SCHEMES', 'GRAPHS']);
+const tariffCode = z.enum(['TABLES', 'SCHEMES', 'GRAPHS']);
+const tiersBody = z.object({
+  tiers: z
+    .array(z.object({ minPages: z.number().int().min(1).max(10_000), priceMinor: z.number().int().min(1).max(100_000_000) }))
+    .min(1)
+    .max(30),
+});
 
 export function catalogRoutes(c: Container): Router {
   const r = Router();
@@ -35,6 +41,10 @@ export function catalogRoutes(c: Container): Router {
     const code = parse(tariffCode, req.params.code);
     res.json(await c.pricing.updateTariff(code, parse(tariffBody, req.body)));
   }));
+
+  // Пакеты объёма (цена за N страниц); PUT заменяет весь список
+  r.get('/volume-tiers', ah(async (_req, res) => void res.json(await c.pricing.getVolumeTiers())));
+  r.put('/volume-tiers', ah(async (req, res) => void res.json(await c.pricing.setVolumeTiers(parse(tiersBody, req.body).tiers))));
 
   r.get('/catalog', ah(async (_req, res) => {
     const [categories, services] = await Promise.all([c.catalog.allCategories(), c.catalog.allServices()]);

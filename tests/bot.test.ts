@@ -38,7 +38,7 @@ describe('главное меню', () => {
     await h.say(U, '/start');
     for (const [data, expected] of [
       ['m:cat', 'Каталог услуг'],
-      ['m:price', 'Обычная страница'],
+      ['m:price', 'Переписывание'],
       ['m:orders', 'Активные заказы'],
       ['m:about', 'О проекте StudyWrite'],
       ['m:support', 'Поддержка'],
@@ -49,11 +49,14 @@ describe('главное меню', () => {
     }
   });
 
-  it('прайс-лист читает цены из БД', async () => {
+  it('прайс-лист: пакеты и доплаты из БД', async () => {
     await h.c.pricing.updateTariff('GRAPHS', { priceMinor: 3550 });
     await h.tap(U, 'm:price');
-    expect(last()).toContain('15 грн');
-    expect(last()).toContain('35,50 грн');
+    expect(last()).toContain('1 страница — <b>20 грн</b>');
+    expect(last()).toContain('30 страниц — <b>400 грн</b>');
+    expect(last()).toContain('+35,50 грн</b> за страницу');
+    await h.tap(U, 'm:cat');
+    expect(last()).toContain('от <b>13,33 грн</b> за страницу');
   });
 });
 
@@ -88,15 +91,15 @@ describe('оформление заказа', () => {
     await tapButton('На всех 3');
     expect(last()).toContain('пожелания');
     await h.say(U, 'Подчеркнуть заголовки <b>красным</b>');
-    // расчёт: графики 3 стр × 30 забирают все страницы → таблицы не доплачиваются
+    // пакет 3 стр. = 60 грн; доплата за графики 3 × 30 забирает все страницы → за таблицы не доплачиваем
     expect(last()).toContain('Проверьте заказ');
-    expect(last()).toContain('Итого: 90 грн');
+    expect(last()).toContain('Итого: 150 грн');
     expect(last()).toContain('&lt;b&gt;красным&lt;/b&gt;'); // пользовательский ввод экранирован
 
     await h.tap(U, cb('w:ok:')!);
     const orders = await h.c.db.order.findMany({ include: { files: true } });
     expect(orders).toHaveLength(1);
-    expect(orders[0]).toMatchObject({ pages: 3, tablePages: 2, graphPages: 3, schemePages: 0, priceMinor: 9000, categoryId: 1 });
+    expect(orders[0]).toMatchObject({ pages: 3, tablePages: 2, graphPages: 3, schemePages: 0, priceMinor: 15000, categoryId: 1 });
     expect(orders[0].comment).toContain('красным');
     expect(await h.c.users.getSession(orders[0].userId)).toBeNull(); // черновик очищен
     await h.c.notifier.idle();
@@ -176,7 +179,7 @@ describe('оформление заказа', () => {
     await h.tap(U, 'w:ex:next');
     expect(last()).toContain('пожелания'); // сразу к комментарию
     await h.tap(U, 'w:skip');
-    expect(last()).toContain('Итого: 25 грн'); // страница со схемами (25) > таблицы (20), оплата один раз
+    expect(last()).toContain('Итого: 50 грн'); // 20 грн за страницу + одна доплата 30 (рисунки), таблицы не суммируются
   });
 });
 
@@ -196,11 +199,11 @@ describe('личный кабинет', () => {
     await place();
     await h.tap(U, 'm:orders');
     expect(last()).toContain('Активные заказы</b> (1)');
-    expect(buttons().some((b) => b.includes('#1') && b.includes('30 грн'))).toBe(true);
+    expect(buttons().some((b) => b.includes('#1') && b.includes('40 грн'))).toBe(true);
     await h.tap(U, 'o:v:1:a:1');
     expect(last()).toContain('Заказ #1');
     expect(last()).toContain('Ожидает проверки файла');
-    expect(last()).toContain('Итого: 30 грн');
+    expect(last()).toContain('Итого: 40 грн');
     expect(last()).toContain('История');
     await h.tap(U, 'o:l:h:1');
     expect(last()).toContain('История пока пуста');

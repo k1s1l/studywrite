@@ -3,6 +3,27 @@ import { esc } from '../services/NotificationService';
 import { STATUS_EMOJI, STATUS_LABELS, type PriceBreakdown } from '../types';
 import { formatMoney } from '../utils/money';
 import { plural } from './keyboards';
+import type { Tariff, VolumeTier } from '@prisma/client';
+
+/** Прайс-лист: пакеты объёма и доплаты. */
+export function priceListText(tiers: VolumeTier[], surcharges: Tariff[]): string {
+  const pk = tiers.map((t) => {
+    const per = t.minPages > 1 ? ` <i>(${formatMoney(Math.round(t.priceMinor / t.minPages))}/стр.)</i>` : '';
+    return `• ${t.minPages} ${plural(t.minPages)} — <b>${formatMoney(t.priceMinor)}</b>${per}`;
+  });
+  const sc = surcharges.map((t) => `• ${esc(t.name)} — <b>+${formatMoney(t.priceMinor)}</b> за страницу`);
+  return (
+    '<b>✍️ Переписывание</b>\n' + pk.join('\n') +
+    '\n<i>Промежуточный объём считается по ближайшему меньшему пакету; меньший объём никогда не стоит дороже большего.</i>' +
+    '\n\n<b>➕ Доплаты</b>\n' + sc.join('\n') +
+    '\n<i>Если на странице несколько элементов, берётся одна доплата — самая большая.</i>'
+  );
+}
+
+/** Минимальная цена страницы (для каталога). */
+export function minPerPage(tiers: VolumeTier[]): number {
+  return Math.min(...tiers.map((t) => Math.round(t.priceMinor / t.minPages)));
+}
 
 export const WELCOME =
   '<b>Добро пожаловать в StudyWrite!</b>\n' +
@@ -19,7 +40,11 @@ export const ABOUT =
   'Формулы, чертежи и графики мы не «додумываем» и не исправляем: если файл невозможно обработать корректно, он проверяется вручную.';
 
 export function breakdownText(b: PriceBreakdown): string {
-  const lines = b.lines.map((l) => `• ${esc(l.label)}: ${l.pages} × ${formatMoney(l.unitMinor)} = ${formatMoney(l.totalMinor)}`);
+  const lines = b.lines.map((l) =>
+    l.kind === 'base'
+      ? `• ${esc(l.label)}: ${formatMoney(l.totalMinor)}`
+      : `• ${esc(l.label)}${l.kind === 'surcharge' ? ' (доплата)' : ''}: ${l.pages} × ${formatMoney(l.unitMinor)} = ${formatMoney(l.totalMinor)}`,
+  );
   return `${lines.join('\n')}\n<b>Итого: ${formatMoney(b.totalMinor)}</b> (${b.totalPages} ${plural(b.totalPages)})`;
 }
 
