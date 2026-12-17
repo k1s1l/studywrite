@@ -136,4 +136,4 @@ npm test
 
 ## Запуск на VPS (Docker)
 
-Готовая конфигурация (приложение + PostgreSQL + Caddy с автоматическим HTTPS): `Dockerfile`, `docker-compose.prod.yml`, `deploy/`. Инструкция — `deploy/VPS.md`.
+Сервер, где уже живут другие боты (Contabo и т.п.): одна команда, своя база, ежедневные копии — `deploy/VPS.md`, скрипты в `deploy/server/`. Отдельный сервер только под StudyWrite: `docker-compose.prod.yml` + `deploy/.env.vps.example`.
