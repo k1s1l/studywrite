@@ -6,7 +6,9 @@ import { logger } from '../utils/logger';
 import { REQUIRED_PAGES } from './charset';
 import { decodePhoto, readTemplatePage, TemplateReadError, type PageResult } from './extract';
 import { buildProfile, loadProfile, type HandProfileData, type LoadedProfile } from './profile';
-import { createCanvas } from '@napi-rs/canvas';
+import { createCanvas, type Canvas } from '@napi-rs/canvas';
+import { zipSync } from 'fflate';
+import { photographPage, type Surface } from './photo';
 import { pagesToPdf, renderAlphabetSheet, renderText, type RenderOptions } from './render';
 import { renderTemplatePdf } from './template';
 
@@ -171,25 +173,45 @@ export class HandwritingService {
     return renderAlphabetSheet(await this.loaded(id));
   }
 
-  async render(id: string, token: string, text: string, opts: Partial<RenderOptions>, output: 'preview' | 'pdf') {
+  async render(
+    id: string,
+    token: string,
+    text: string,
+    opts: Partial<RenderOptions>,
+    output: 'preview' | 'pdf' | 'images',
+    look: { style: 'flat' | 'photo'; surface: Surface } = { style: 'flat', surface: 'wood' },
+  ) {
     await this.authorize(id, token);
     if (!text.trim()) throw new HandError('Введіть текст');
     const profile = await this.loaded(id);
     const r = renderText(profile, text, opts);
+    const final = output === 'preview' ? r.pages.slice(0, 5) : r.pages;
+    const photo = look.style === 'photo';
+    const seed = opts.seed ?? 1;
+    const shots: Canvas[] = photo
+      ? final.map((c, i) => photographPage(c, { surface: look.surface, seed: seed + i, notebook: opts.format === 'notebook' }))
+      : final;
     await this.db.handProfile.update({
       where: { id },
-      data: { lastUsedAt: new Date(), ...(output === 'pdf' ? { renderCount: { increment: 1 }, pageCount: { increment: r.pages.length } } : {}) },
+      data: { lastUsedAt: new Date(), ...(output !== 'preview' ? { renderCount: { increment: 1 }, pageCount: { increment: r.pages.length } } : {}) },
     });
+    const meta = { missing: r.missing, truncated: r.truncated, pages: r.pages.length };
     if (output === 'pdf') {
-      return { kind: 'pdf' as const, pdf: await pagesToPdf(r.pages, opts.format ?? 'a4'), missing: r.missing, truncated: r.truncated, pages: r.pages.length };
+      return { kind: 'pdf' as const, pdf: await pagesToPdf(shots, photo ? 'photo' : (opts.format ?? 'a4')), ...meta };
+    }
+    if (output === 'images') {
+      const jpgs = await Promise.all(shots.map((c) => c.encode('jpeg', photo ? 86 : 90)));
+      if (jpgs.length === 1) return { kind: 'jpg' as const, data: jpgs[0], ...meta };
+      const files = Object.fromEntries(jpgs.map((b, i) => [`storinka-${i + 1}.jpg`, [new Uint8Array(b), { level: 0 }] as [Uint8Array, { level: 0 }]]));
+      return { kind: 'zip' as const, data: Buffer.from(zipSync(files)), ...meta };
     }
     const previews: string[] = [];
-    for (const c of r.pages.slice(0, 5)) {
+    for (const c of shots) {
       const small = createCanvas(1000, Math.round((c.height * 1000) / c.width));
       small.getContext('2d').drawImage(c, 0, 0, small.width, small.height);
       previews.push(`data:image/jpeg;base64,${(await small.encode('jpeg', 82)).toString('base64')}`);
     }
-    return { kind: 'preview' as const, previews, missing: r.missing, truncated: r.truncated, pages: r.pages.length };
+    return { kind: 'preview' as const, previews, ...meta };
   }
 
   async remove(id: string, token: string): Promise<void> {

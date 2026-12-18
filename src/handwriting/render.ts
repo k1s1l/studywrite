@@ -51,7 +51,7 @@ export interface RenderResult {
 }
 
 /** Детерминированный генератор случайных чисел (mulberry32). */
-function rng(seed: number): () => number {
+export function rng(seed: number): () => number {
   let a = seed >>> 0 || 1;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -179,18 +179,21 @@ export function renderText(profile: LoadedProfile, text: string, opts: Partial<R
   type Word = Placed[];
   const plan = (word: string): Word =>
     [...word].flatMap((ch) => {
-      const c = chooseGlyph(profile, ch, last, rand);
+      // знак умножения «·» — та же точка, только на середине строчной буквы
+      const raised = ch === '·' || ch === '⋅';
+      const c = chooseGlyph(profile, raised ? '.' : ch, last, rand);
       if (!c) {
         missing.add(ch);
         return [];
       }
       const scale = c.scale * (1 + jitter(0.05 * m));
       const w = c.g.w * pxToMm * k * scale;
-      return [{ glyph: c.g, w, advance: w + letterGap * (1 + jitter(0.5 * m)), scale, rot: jitter(2.2 * m), dy: jitter(0.22 * m), opacity: 0.86 + rand() * 0.12 }];
+      return [{ glyph: c.g, w, advance: w + letterGap * (1 + jitter(0.5 * m)), scale, rot: jitter(2.2 * m), dy: jitter(0.22 * m) - (raised ? xh * 0.45 : 0), opacity: 0.86 + rand() * 0.12 }];
     });
   const widthOf = (w: Word) => w.reduce((s, g) => s + g.advance, 0);
 
   const pages: Canvas[] = [];
+  const inks: Canvas[] = [];
   let ctx: SKRSContext2D | null = null;
   let lineIdx = 0;
   let truncated = false;
@@ -202,9 +205,12 @@ export function renderText(profile: LoadedProfile, text: string, opts: Partial<R
       return false;
     }
     const c = createCanvas(Math.round(W * PX_PER_MM), Math.round(H * PX_PER_MM));
-    ctx = c.getContext('2d');
-    drawPaper(ctx, o, W, H);
+    drawPaper(c.getContext('2d'), o, W, H);
     pages.push(c);
+    // чернила рисуем отдельным слоем: потом добавим неровность нажима и наложим на бумагу
+    const ink = createCanvas(c.width, c.height);
+    ctx = ink.getContext('2d');
+    inks.push(ink);
     lineIdx = 0;
     return true;
   };
@@ -236,7 +242,6 @@ export function renderText(profile: LoadedProfile, text: string, opts: Partial<R
       const top = g.glyph.top * k * g.scale;
       c.save();
       c.globalAlpha = g.opacity;
-      c.globalCompositeOperation = 'multiply';
       c.translate((lineState.x + g.w / 2) * s, by * s);
       c.rotate((g.rot * Math.PI) / 180);
       c.drawImage(tint(g.glyph.image, ink), (-g.w / 2) * s, top * s, g.w * s, gh * s);
@@ -277,14 +282,61 @@ export function renderText(profile: LoadedProfile, text: string, opts: Partial<R
     }
   }
   if (!pages.length) newPage();
+  const tile = inkNoiseTile(rand);
+  pages.forEach((page, i) => {
+    texturizeInk(inks[i], tile);
+    const pc = page.getContext('2d');
+    pc.globalCompositeOperation = 'multiply';
+    pc.drawImage(inks[i], 0, 0);
+    pc.globalCompositeOperation = 'source-over';
+  });
   return { pages, missing: [...missing], truncated };
 }
 
-export async function pagesToPdf(pages: Canvas[], format: PageFormat): Promise<Uint8Array> {
+const TILE = 256;
+/** Плавный шум 256×256 (повторяется по листу) — неровный нажим шариковой ручки. */
+function inkNoiseTile(rand: () => number): Float32Array {
+  const raw = new Float32Array(TILE * TILE).map(() => rand());
+  const out = new Float32Array(TILE * TILE);
+  const r = 2;
+  for (let y = 0; y < TILE; y++) {
+    for (let x = 0; x < TILE; x++) {
+      let sum = 0;
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) sum += raw[((y + dy) & 255) * TILE + ((x + dx) & 255)];
+      out[y * TILE + x] = sum / ((2 * r + 1) * (2 * r + 1));
+    }
+  }
+  // растягиваем контраст к 0..1
+  let min = 1;
+  let max = 0;
+  for (const v of out) {
+    if (v < min) min = v;
+    if (v > max) max = v;
+  }
+  return out.map((v) => (v - min) / (max - min || 1));
+}
+
+function texturizeInk(ink: Canvas, tile: Float32Array): void {
+  const ctx = ink.getContext('2d');
+  const img = ctx.getImageData(0, 0, ink.width, ink.height);
+  const d = img.data;
+  const w = ink.width;
+  for (let i = 3, p = 0; i < d.length; i += 4, p++) {
+    if (d[i] === 0) continue;
+    const x = p % w;
+    const y = (p - x) / w;
+    d[i] = d[i] * (0.72 + 0.28 * tile[(y & 255) * TILE + (x & 255)]);
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+/** PDF из картинок; размер листа — формат страницы или, для фото, 150 мм по ширине с сохранением пропорций. */
+export async function pagesToPdf(pages: Canvas[], format: PageFormat | 'photo'): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.setTitle('StudyWrite');
   const pt = 72 / 25.4;
-  const { w, h } = PAGE_SIZES[format];
+  const first = pages[0];
+  const { w, h } = format === 'photo' ? { w: 150, h: (150 * first.height) / first.width } : PAGE_SIZES[format];
   for (const c of pages) {
     const jpg = await pdf.embedJpg(await c.encode('jpeg', 90));
     const page = pdf.addPage([w * pt, h * pt]);

@@ -63,7 +63,7 @@
   function showProfile(info) {
     $('noProfile').hidden = !!info;
     $('hasProfile').hidden = !info;
-    ['previewBtn', 'shuffleBtn', 'pdfBtn'].forEach((id) => ($(id).disabled = !info));
+    ['previewBtn', 'shuffleBtn', 'pdfBtn', 'jpgBtn'].forEach((id) => ($(id).disabled = !info));
     $('step3').classList.toggle('disabled', !info);
     if (!info) return;
     const st = $('profileStatus');
@@ -148,6 +148,14 @@
   $('size').addEventListener('input', () => ($('sizeOut').textContent = Number($('size').value).toFixed(1)));
   $('mess').addEventListener('input', () => ($('messOut').textContent = Math.round($('mess').value * 100)));
 
+  const look = () => ({
+    style: document.querySelector('input[name=style]:checked').value,
+    surface: $('surface').value,
+  });
+  const syncLook = () => ($('surfaceBox').hidden = look().style !== 'photo');
+  document.querySelectorAll('input[name=style]').forEach((r) => r.addEventListener('change', syncLook));
+  syncLook();
+
   const options = () => ({
     paper: $('paper').value,
     format: $('format').value,
@@ -174,7 +182,7 @@
       const res = await api(`/profiles/${profile.id}/render`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: $('text').value, output: 'preview', options: options() }),
+        body: JSON.stringify({ text: $('text').value, output: 'preview', options: options(), look: look() }),
       });
       const data = await res.json();
       const box = $('previews');
@@ -209,21 +217,22 @@
     seed = 1 + Math.floor(Math.random() * 999999);
     preview($('shuffleBtn'));
   });
-  $('pdfBtn').addEventListener('click', async () => {
+  async function download(btn, output) {
     if (!$('text').value.trim()) return toast('Спочатку вставте текст', true);
-    const btn = $('pdfBtn');
     busy(btn, true);
     try {
       const res = await api(`/profiles/${profile.id}/render`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: $('text').value, output: 'pdf', options: options() }),
+        body: JSON.stringify({ text: $('text').value, output, options: options(), look: look() }),
       });
       note(decodeURIComponent(res.headers.get('X-Missing-Chars') || ''), res.headers.get('X-Truncated'));
+      const type = res.headers.get('Content-Type') || '';
+      const name = type.includes('pdf') ? 'pocherk.pdf' : type.includes('zip') ? 'pocherk.zip' : 'pocherk.jpg';
       const url = URL.createObjectURL(await res.blob());
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'pocherk.pdf';
+      a.download = name;
       document.body.append(a);
       a.click();
       a.remove();
@@ -233,7 +242,9 @@
     } finally {
       busy(btn, false);
     }
-  });
+  }
+  $('pdfBtn').addEventListener('click', () => download($('pdfBtn'), 'pdf'));
+  $('jpgBtn').addEventListener('click', () => download($('jpgBtn'), 'images'));
 
   // --- старт ---
   try { profile = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { profile = null; }

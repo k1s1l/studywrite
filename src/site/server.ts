@@ -13,7 +13,13 @@ const MAX_TEXT = 20_000;
 
 const renderSchema = z.object({
   text: z.string().max(MAX_TEXT, `Не більше ${MAX_TEXT} символів за раз`),
-  output: z.enum(['preview', 'pdf']).default('preview'),
+  output: z.enum(['preview', 'pdf', 'images']).default('preview'),
+  look: z
+    .object({
+      style: z.enum(['flat', 'photo']).default('flat'),
+      surface: z.enum(['wood', 'darkwood', 'white']).default('wood'),
+    })
+    .default({}),
   options: z
     .object({
       paper: z.enum(['squares', 'lines', 'blank']).default('squares'),
@@ -113,13 +119,19 @@ export function createSiteApp(c: Container): Express {
     wrap(async (req, res) => {
       const parsed = renderSchema.safeParse(req.body);
       if (!parsed.success) throw new HandError(parsed.error.issues[0]?.message ?? 'Невірні дані');
-      const { text, output, options } = parsed.data;
-      const r = await hw.render(req.params.id, token(req), text, options, output);
+      const { text, output, options, look } = parsed.data;
+      const r = await hw.render(req.params.id, token(req), text, options, output, look);
       res.setHeader('X-Missing-Chars', encodeURIComponent(r.missing.join('')));
       res.setHeader('X-Truncated', String(r.truncated));
       if (r.kind === 'pdf') {
         res.type('application/pdf').setHeader('Content-Disposition', 'attachment; filename="pocherk.pdf"');
         res.send(Buffer.from(r.pdf));
+      } else if (r.kind === 'jpg') {
+        res.type('image/jpeg').setHeader('Content-Disposition', 'attachment; filename="pocherk.jpg"');
+        res.send(r.data);
+      } else if (r.kind === 'zip') {
+        res.type('application/zip').setHeader('Content-Disposition', 'attachment; filename="pocherk.zip"');
+        res.send(r.data);
       } else {
         res.json({ previews: r.previews, missing: r.missing, truncated: r.truncated, pages: r.pages });
       }

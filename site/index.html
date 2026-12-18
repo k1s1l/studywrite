@@ -78,7 +78,18 @@
         <h2>Вставте текст</h2>
         <textarea id="text" maxlength="20000" placeholder="Наприклад: Тема. Закон Ома для ділянки кола…"></textarea>
         <div class="counter"><span id="count">0</span> / 20000</div>
+        <div class="looks" role="radiogroup" aria-label="Вигляд">
+          <label class="look"><input type="radio" name="style" value="photo" checked><span><b>Фото на столі</b><small>як сфотографований зошит — щоб надіслати вчителю</small></span></label>
+          <label class="look"><input type="radio" name="style" value="flat"><span><b>Рівний аркуш</b><small>для друку на принтері</small></span></label>
+        </div>
         <div class="options">
+          <label id="surfaceBox">Стіл
+            <select id="surface">
+              <option value="wood">Світле дерево</option>
+              <option value="darkwood">Темне дерево</option>
+              <option value="white">Світлий стіл</option>
+            </select>
+          </label>
           <label>Папір
             <select id="paper">
               <option value="squares">Клітинка</option>
@@ -109,7 +120,8 @@
         <div class="row">
           <button class="btn" id="previewBtn" disabled>Показати</button>
           <button class="btn ghost" id="shuffleBtn" disabled title="Інші варіанти літер і нахилів">Інший варіант</button>
-          <button class="btn ghost" id="pdfBtn" disabled>Завантажити PDF</button>
+          <button class="btn ghost" id="jpgBtn" disabled>Завантажити фото (JPG)</button>
+          <button class="btn ghost" id="pdfBtn" disabled>PDF</button>
         </div>
         <p class="hint" id="renderNote"></p>
         <div class="previews" id="previews"></div>

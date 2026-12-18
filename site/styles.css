@@ -1,3 +1,4 @@
+[hidden] { display: none !important; }
 :root {
   --bg: #f5f7fb; --card: #fff; --text: #1d2433; --muted: #66708a; --line: #e3e8f2;
   --blue: #2f6bff; --blue-d: #2457d6; --blue-l: #eaf1ff; --ok: #1f9d55; --bad: #d64545; --warn: #b7791f;
@@ -51,6 +52,13 @@ p { margin: 0 0 12px; }
 textarea { width: 100%; min-height: 170px; border: 1px solid var(--line); border-radius: 10px; padding: 12px; font: inherit; resize: vertical; }
 textarea:focus, select:focus { outline: 2px solid #bcd0ff; border-color: var(--blue); }
 .counter { text-align: right; font-size: 13px; color: var(--muted); }
+.looks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0 4px; }
+.look { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--line); border-radius: 12px; padding: 12px; cursor: pointer; background: #fff; }
+.look:has(input:checked) { border-color: var(--blue); background: var(--blue-l); }
+.look input { margin-top: 4px; accent-color: var(--blue); }
+.look b { display: block; }
+.look small { color: var(--muted); font-size: 13px; }
+@media (max-width: 560px) { .looks { grid-template-columns: 1fr; } }
 .options { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-top: 8px; }
 .options label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--muted); }
 select { border: 1px solid var(--line); border-radius: 8px; padding: 8px; font: inherit; color: var(--text); background: #fff; }

@@ -173,6 +173,36 @@ describe('API сайта', () => {
     expect((await request(app).get(`/api/profiles/${info.id}`).set(auth)).status).toBe(404);
   }, 60_000);
 
+  it('«фото на столе»: предпросмотр, один JPG, несколько страниц — ZIP с JPG', async () => {
+    const { info, token } = (await create()).body;
+    const r = (body: object) =>
+      request(app)
+        .post(`/api/profiles/${info.id}/render`)
+        .set('X-Profile-Token', token)
+        .send(body)
+        .buffer(true)
+        .parse((res, cb) => {
+          const parts: Buffer[] = [];
+          res.on('data', (d: Buffer) => parts.push(d));
+          res.on('end', () => cb(null, Buffer.concat(parts)));
+        });
+    const look = { style: 'photo', surface: 'darkwood' };
+    const pre = await request(app).post(`/api/profiles/${info.id}/render`).set('X-Profile-Token', token).send({ text: 'Привіт · світ', look });
+    expect(pre.status).toBe(200);
+    expect(pre.body.missing).toEqual([]); // «·» рисуется приподнятой точкой
+    const one = await r({ text: 'Привіт', output: 'images', look });
+    expect(one.headers['content-type']).toContain('image/jpeg');
+    expect((one.body as Buffer).subarray(0, 2).toString('hex')).toBe('ffd8');
+    const long = Array.from({ length: 500 }, () => 'слово').join(' ');
+    const zip = await r({ text: long, output: 'images', look, options: { letterSize: 5 } });
+    expect(zip.headers['content-type']).toContain('application/zip');
+    const { unzipSync } = await import('fflate');
+    const files = Object.keys(unzipSync(new Uint8Array(zip.body as Buffer)));
+    expect(files.length).toBeGreaterThan(1);
+    expect(files[0]).toBe('storinka-1.jpg');
+    expect((await r({ text: 'a', look: { style: 'photo', surface: 'marble' } })).status).toBe(400);
+  }, 60_000);
+
   it('нечитаемое фото — отчёт с причиной, почерк не создаётся', async () => {
     const res = await request(app).post('/api/profiles').field('consent', 'true').attach('photos', Buffer.from('junk'), 'x.jpg');
     expect(res.status).toBe(422);
