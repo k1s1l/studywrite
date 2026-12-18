@@ -44,6 +44,8 @@ if [ ! -f .env ]; then
   read -rp "SUPPORT_USERNAME (Telegram @username for support, Enter to skip): " SUPPORT
   read -rp "Admin panel address [$DEFAULT_DOMAIN]: " DOMAIN
   DOMAIN="${DOMAIN:-$DEFAULT_DOMAIN}"
+  read -rp "Handwriting website address [pocherk.$DOMAIN]: " SITE_DOMAIN
+  SITE_DOMAIN="${SITE_DOMAIN:-pocherk.$DOMAIN}"
   read -rsp "Admin panel password (min 10 chars, Enter = generate): " ADMIN_PASSWORD; echo
   if [ -z "$ADMIN_PASSWORD" ]; then
     ADMIN_PASSWORD="Sw-$(head -c 9 /dev/urandom | od -An -tx1 | tr -d ' \n')"
@@ -58,6 +60,7 @@ BOT_TOKEN=${BOT_TOKEN}
 ADMIN_TELEGRAM_IDS=${ADMIN_IDS}
 SUPPORT_USERNAME=${SUPPORT}
 DOMAIN=${DOMAIN}
+SITE_DOMAIN=${SITE_DOMAIN}
 ADMIN_PANEL_URL=https://${DOMAIN}
 ADMIN_USERNAME=admin
 ADMIN_PASSWORD_HASH=
@@ -68,6 +71,11 @@ ENV
   NEW_ENV=1
 else
   echo ".env already exists - keeping it"
+  # added in a later version: the handwriting website address
+  if ! grep -q '^SITE_DOMAIN=' .env; then
+    echo "SITE_DOMAIN=pocherk.$(grep -E '^DOMAIN=' .env | cut -d= -f2-)" >> .env
+    echo "Added SITE_DOMAIN to .env"
+  fi
 fi
 
 echo "== 4/6 Building (a few minutes the first time) =="
@@ -91,7 +99,9 @@ echo
 dc logs --tail=25 app
 DOMAIN="$(grep -E '^DOMAIN=' .env | cut -d= -f2-)"
 echo
+SITE_DOMAIN="$(grep -E '^SITE_DOMAIN=' .env | cut -d= -f2-)"
 echo "Done. Bot: open it in Telegram and press /start.  Admin panel: https://$DOMAIN  (login: admin)"
+echo "Handwriting website: https://$SITE_DOMAIN"
 if [ -n "${SHOW_PASSWORD:-}" ]; then
   echo "Admin panel password (shown once, save it): $ADMIN_PASSWORD"
 fi

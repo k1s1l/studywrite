@@ -27,6 +27,7 @@ services:
       DATABASE_URL: postgresql://studywrite:${POSTGRES_PASSWORD}@db:5432/studywrite?schema=public
       UPLOAD_DIR: /data/uploads
       PORT: "3000"
+      SITE_PORT: "3001"
       COOKIE_SECURE: "true"
       NODE_ENV: production
     volumes:
@@ -41,6 +42,7 @@ services:
       - "443:443"
     environment:
       DOMAIN: ${DOMAIN:?DOMAIN missing in .env}
+      SITE_DOMAIN: ${SITE_DOMAIN:?SITE_DOMAIN missing in .env}
     volumes:
       - ./app/deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

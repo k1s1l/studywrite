@@ -2,3 +2,12 @@
 	encode gzip
 	reverse_proxy app:3000
 }
+
+# Сайт «Ваш почерк» (публичный)
+{$SITE_DOMAIN} {
+	encode gzip
+	request_body {
+		max_size 50MB
+	}
+	reverse_proxy app:3001
+}

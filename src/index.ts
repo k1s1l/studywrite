@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import { Telegram } from 'telegraf';
 import { createAdminApp } from './admin/server';
 import { createBot } from './bot/createBot';
+import { createSiteApp } from './site/server';
 import { assertAdminConfig, loadConfig } from './config/env';
 import { createContainer } from './container';
 import { seed } from './database/seed';
@@ -20,6 +21,18 @@ async function main(): Promise<void> {
   await seed(c.db); // идемпотентно: создаёт тарифы/предметы/оформления только если их ещё нет
 
   const server = createAdminApp(c).listen(config.port, () => logger.info(`Админ-панель: http://localhost:${config.port}`));
+
+  const site = config.sitePort
+    ? createSiteApp(c).listen(config.sitePort, () => logger.info(`Сайт «Ваш почерк»: http://localhost:${config.sitePort}`))
+    : null;
+  const purge = () =>
+    void c.handwriting
+      .purgeStale()
+      .then((n) => n && logger.info(`Удалено неиспользуемых почерков: ${n}`))
+      .catch((err) => logger.error({ err }, 'purgeStale'));
+  purge();
+  const purgeTimer = setInterval(purge, 24 * 3_600_000);
+  purgeTimer.unref();
 
   let tgBot: ReturnType<typeof createBot> | null = null;
   if (config.botToken) {
@@ -52,6 +65,7 @@ async function main(): Promise<void> {
     await c.plotter.stopWorker();
     await c.notifier.idle();
     await new Promise<void>((r) => server.close(() => r()));
+    if (site) await new Promise<void>((r) => site.close(() => r()));
     await c.db.$disconnect();
     process.exit(0);
   };

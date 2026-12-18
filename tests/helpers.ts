@@ -18,7 +18,7 @@ export const prisma = new PrismaClient({ datasources: { db: { url: process.env.D
 
 export async function resetDb(): Promise<void> {
   await prisma.$executeRawUnsafe(
-    `TRUNCATE "SupportMessage","PlotJob","OrderStatusHistory","ResultPhoto","OrderFile","Order","UserSession","User","Service","Category","Tariff","VolumeTier" RESTART IDENTITY CASCADE`,
+    `TRUNCATE "SupportMessage","PlotJob","OrderStatusHistory","ResultPhoto","OrderFile","Order","UserSession","User","Service","Category","Tariff","VolumeTier","HandProfile" RESTART IDENTITY CASCADE`,
   );
   await seed(prisma);
 }

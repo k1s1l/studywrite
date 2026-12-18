@@ -232,3 +232,21 @@ model SupportMessage {
 
   @@index([userId])
 }
+
+/// Почерк клиента сайта (буквы лежат файлом в UPLOAD_DIR/handwriting/<id>.json)
+model HandProfile {
+  id          String   @id @default(uuid())
+  /// sha256 секретного ключа доступа (сам ключ хранится только в браузере клиента)
+  tokenHash   String
+  glyphCount  Int
+  pages       Int[]
+  missing     String[]
+  /// клиент подтвердил, что это его собственный почерк
+  consentAt   DateTime
+  renderCount Int      @default(0)
+  pageCount   Int      @default(0)
+  createdAt   DateTime @default(now())
+  lastUsedAt  DateTime @default(now())
+
+  @@index([lastUsedAt])
+}

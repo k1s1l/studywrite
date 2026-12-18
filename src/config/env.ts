@@ -33,6 +33,7 @@ const schema = z.object({
 
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   ADMIN_PANEL_URL: z.string().default('http://localhost:3000'),
+  SITE_PORT: z.coerce.number().int().min(0).max(65535).default(3001),
   ADMIN_USERNAME: z.string().min(1).default('admin'),
   ADMIN_PASSWORD_HASH: z.string().default(''),
   JWT_SECRET: z.string().default(''),
@@ -64,6 +65,8 @@ export interface AppConfig {
   databaseUrl: string;
   port: number;
   adminPanelUrl: string;
+  /** порт сайта «почерк»; 0 — сайт выключен */
+  sitePort: number;
   adminUsername: string;
   adminPasswordHash: string;
   jwtSecret: string;
@@ -98,6 +101,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
     databaseUrl: e.DATABASE_URL,
     port: e.PORT,
     adminPanelUrl: e.ADMIN_PANEL_URL,
+    sitePort: e.SITE_PORT,
     adminUsername: e.ADMIN_USERNAME,
     adminPasswordHash: e.ADMIN_PASSWORD_HASH,
     jwtSecret: e.JWT_SECRET,

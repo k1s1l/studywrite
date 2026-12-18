@@ -1,5 +1,6 @@
 import type { AppConfig } from './config/env';
 import { createPrisma, type Db } from './database/prisma';
+import { HandwritingService } from './handwriting/HandwritingService';
 import { createAdapter } from './plotter/createAdapter';
 import type { PlotterAdapter } from './plotter/PlotterAdapter';
 import { CatalogService } from './services/CatalogService';
@@ -25,6 +26,7 @@ export interface Container {
   notifier: NotificationService;
   support: SupportService;
   stats: StatsService;
+  handwriting: HandwritingService;
 }
 
 /** Композиция зависимостей. Sender и адаптер плоттера можно подменить (тесты, реальное устройство). */
@@ -49,6 +51,7 @@ export function createContainer(
   const notifier = new NotificationService(db, files, deps.sender ?? null, config.adminTelegramIds, config.adminPanelUrl);
   const support = new SupportService(db, notifier);
   const stats = new StatsService(db);
+  const handwriting = new HandwritingService(db, config.uploadDir);
 
   // Уведомления клиентам и администраторам
   orders.events.on('created', ({ orderId }) => void notifier.schedule(() => notifier.onOrderCreated(orderId)));
@@ -67,5 +70,5 @@ export function createContainer(
     },
   });
 
-  return { config, db, users, catalog, pricing, files, plotter, orders, notifier, support, stats };
+  return { config, db, users, catalog, pricing, files, plotter, orders, notifier, support, stats, handwriting };
 }

@@ -8,6 +8,7 @@ StudyWrite ставится рядом с другими ботами и их н
 | База | свой PostgreSQL в Docker, проект `studywrite` (отдельно от баз других ботов) |
 | Файлы заказов и фото | том `studywrite_uploads` |
 | Админ-панель | `https://<IP-с-дефисами>.sslip.io` (или свой домен), Caddy на портах 80/443 |
+| Сайт «Ваш почерк» | `https://pocherk.<IP-с-дефисами>.sslip.io` (или свой домен в `SITE_DOMAIN`) |
 | Копии | каждый день в 04:40: база → `/opt/backups/studywrite/` (30 дней) + файл в Telegram первому админу; файлы → `/opt/backups/studywrite/uploads/` |
 
 ## Установка (и обновление — та же команда)
@@ -48,7 +49,7 @@ docker compose -p studywrite -f compose.yaml start app
 
 ## Если у вас свой домен
 
-Направьте A-запись домена на IP сервера, поменяйте в `.env` строки `DOMAIN=` и `ADMIN_PANEL_URL=https://…`,
+Направьте A-записи доменов на IP сервера, поменяйте в `.env` строки `DOMAIN=`, `SITE_DOMAIN=` и `ADMIN_PANEL_URL=https://…`,
 затем `docker compose -p studywrite -f compose.yaml up -d`.
 
 ---
